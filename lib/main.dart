@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:home_widget/home_widget.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
+import 'package:home_widget/home_widget.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const KSEBWidgetApp());
 }
 
 class KSEBWidgetApp extends StatelessWidget {
-  const KSEBWidgetApp({Key? key}) : super(key: key);
+  const KSEBWidgetApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -18,14 +18,35 @@ class KSEBWidgetApp extends StatelessWidget {
       title: 'KSEB Bill Monitor',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        primarySwatch: Colors.green,
+        colorSchemeSeed: Colors.teal,
         useMaterial3: true,
         brightness: Brightness.light,
+        appBarTheme: const AppBarTheme(
+          elevation: 0,
+          centerTitle: true,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 8, // Increased elevation for more prominent shadow
+          shadowColor: Color.fromARGB(128, 0, 0, 0), // Darker shadow for glass effect
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20), // More rounded corners for modern look
+          ),
+        ),
       ),
       darkTheme: ThemeData(
-        primarySwatch: Colors.green,
+        colorSchemeSeed: Colors.teal,
         useMaterial3: true,
         brightness: Brightness.dark,
+        appBarTheme: const AppBarTheme(
+          elevation: 0,
+          centerTitle: true,
+        ),
+        cardTheme: CardThemeData(
+          elevation: 8, // Increased elevation for more prominent shadow
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20), // More rounded corners for modern look
+          ),
+        ),
       ),
       home: const HomePage(),
     );
@@ -33,7 +54,7 @@ class KSEBWidgetApp extends StatelessWidget {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({Key? key}) : super(key: key);
+  const HomePage({super.key});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -116,13 +137,16 @@ class _HomePageState extends State<HomePage> {
       await HomeWidget.saveWidgetData<int>('power_w', data['power_w'] ?? 0);
       await HomeWidget.saveWidgetData<String>('slab', data['slab'] ?? '0-100');
       await HomeWidget.saveWidgetData<String>('load', data['load'] ?? 'IDLE');
+      await HomeWidget.saveWidgetData<String>('last_updated', _formatTime(DateTime.now()));
+
+      debugPrint('Sending bill_rs to widget: ${data['bill_rs']}'); // Debug print
 
       await HomeWidget.updateWidget(
-        androidName: 'KSEBWidgetProvider',
+        androidName: 'KsebWidgetProvider',
         iOSName: 'KSEBWidget',
       );
     } catch (e) {
-      print('Error updating widget: $e');
+      debugPrint('Error updating widget: $e');
     }
   }
 
@@ -180,11 +204,13 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.error_outline, size: 64, color: Colors.red),
+            Icon(Icons.error_outline, size: 64, color: Theme.of(context).colorScheme.error),
             const SizedBox(height: 16),
             Text(
               'Connection Error',
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -214,20 +240,24 @@ class _HomePageState extends State<HomePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildMetric(
-                  '${widgetData!['energy_kwh'].toStringAsFixed(2)}',
-                  'kWh',
-                  'Energy',
-                  Icons.bolt,
-                  Colors.orange,
+                Expanded(
+                  child: _buildMetric(
+                    '${widgetData!['energy_kwh'].toStringAsFixed(2)}',
+                    'kWh',
+                    'Energy',
+                    Icons.bolt,
+                    Colors.orange,
+                  ),
                 ),
                 Container(width: 1, height: 60, color: Colors.grey[300]),
-                _buildMetric(
-                  '₹${widgetData!['bill_rs'].toStringAsFixed(2)}',
-                  '',
-                  'Bill',
-                  Icons.currency_rupee,
-                  Colors.green,
+                Expanded(
+                  child: _buildMetric(
+                    '₹${widgetData!['bill_rs'].toStringAsFixed(2)}',
+                    '',
+                    'Bill',
+                    Icons.currency_rupee,
+                    Colors.green,
+                  ),
                 ),
               ],
             ),
@@ -245,20 +275,24 @@ class _HomePageState extends State<HomePage> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            _buildMetric(
-              '${widgetData!['power_w']}',
-              'W',
-              'Power',
-              Icons.flash_on,
-              Colors.blue,
+            Expanded(
+              child: _buildMetric(
+                '${widgetData!['power_w']}',
+                'W',
+                'Power',
+                Icons.flash_on,
+                Colors.blue,
+              ),
             ),
             Container(width: 1, height: 60, color: Colors.grey[300]),
-            _buildMetric(
-              widgetData!['load'],
-              '',
-              'Load Status',
-              Icons.trending_up,
-              _getLoadColor(widgetData!['load']),
+            Expanded(
+              child: _buildMetric(
+                widgetData!['load'],
+                '',
+                'Load Status',
+                Icons.trending_up,
+                _getLoadColor(widgetData!['load']),
+              ),
             ),
           ],
         ),
@@ -280,6 +314,7 @@ class _HomePageState extends State<HomePage> {
               'Electrical Details',
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(height: 16),
@@ -303,35 +338,24 @@ class _HomePageState extends State<HomePage> {
       children: [
         Icon(icon, size: 40, color: color),
         const SizedBox(height: 12),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (unit.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 4),
-                child: Text(
-                  unit,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey[600],
-                  ),
-                ),
-              ),
-          ],
+        Text(
+          value,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
         ),
+        if (unit.isNotEmpty)
+          Text(
+            unit,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Colors.grey[600],
+            ),
+          ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 14,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
             color: Colors.grey[600],
           ),
         ),
@@ -347,13 +371,13 @@ class _HomePageState extends State<HomePage> {
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 16),
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
           Text(
             value,
-            style: const TextStyle(
-              fontSize: 16,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
               fontWeight: FontWeight.w600,
+              color: Theme.of(context).colorScheme.secondary,
             ),
           ),
         ],
@@ -366,31 +390,8 @@ class _HomePageState extends State<HomePage> {
       elevation: 2,
       child: InkWell(
         onTap: () {
-          showDialog(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Add Home Screen Widget'),
-              content: const Text(
-                'To add widget to your home screen:\n\n'
-                    'Android:\n'
-                    '1. Long press on home screen\n'
-                    '2. Tap "Widgets"\n'
-                    '3. Find "KSEB Bill Monitor"\n'
-                    '4. Drag to home screen\n\n'
-                    'iOS:\n'
-                    '1. Long press on home screen\n'
-                    '2. Tap "+" in top corner\n'
-                    '3. Search "KSEB"\n'
-                    '4. Add widget',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Got it'),
-                ),
-              ],
-            ),
-          );
+          // Attempt to add the widget directly to the home screen
+          HomeWidget.requestPinWidget(androidName: "KsebWidgetProvider");
         },
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -436,8 +437,10 @@ class _HomePageState extends State<HomePage> {
       return 'Just now';
     } else if (diff.inMinutes < 60) {
       return '${diff.inMinutes}m ago';
-    } else {
+    } else if (diff.inHours < 24) {
       return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    } else {
+      return '${time.day.toString().padLeft(2, '0')}/${time.month.toString().padLeft(2, '0')} ${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
     }
   }
 }
